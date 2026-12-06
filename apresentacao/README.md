@@ -4,9 +4,9 @@ Esta seção reúne os materiais utilizados para apresentação do projeto **SR 
 
 ## 1. Apresentação de Slides
 
-A apresentação em slides será utilizada para demonstrar o contexto do projeto, o problema identificado, a solução proposta, os principais requisitos, as tecnologias utilizadas e as funcionalidades desenvolvidas.
+A apresentação consolida o desenvolvimento do produto e foi preparada para a Mostra de Extensão do Eixo 5 de ADS. Nela, está demonstrado o contexto do projeto, o problema identificado, a solução proposta, os principais requisitos, as tecnologias utilizadas e as funcionalidades desenvolvidas.
 
-> Material de apresentação a ser adicionado nesta pasta.
+[Eixo 5 - Turma 6 - SR Beauty - Apresentação.pptx](https://github.com/user-attachments/files/35952107/Eixo.5.-.Turma.6.-.SR.Beauty.-.Apresentacao.pptx)
 
 ## 2. Vídeo de Apresentação das Funcionalidades
 
