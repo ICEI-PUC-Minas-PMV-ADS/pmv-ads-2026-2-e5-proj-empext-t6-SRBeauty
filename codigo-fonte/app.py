@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 from flask import Flask, abort, flash, jsonify, redirect, render_template, request, send_from_directory, url_for
 from flask_login import LoginManager, UserMixin, current_user, login_required, login_user, logout_user
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -1218,7 +1219,64 @@ def cadastro():
 @app.route("/home")
 @login_required
 def home():
-    return render_template("home.html")
+    agora = datetime.now(SALON_TIMEZONE)
+    hoje = agora.date()
+    inicio = datetime.combine(hoje, time_type.min, SALON_TIMEZONE).astimezone(timezone.utc)
+    fim = datetime.combine(hoje + timedelta(days=1), time_type.min, SALON_TIMEZONE).astimezone(timezone.utc)
+    query = Appointment.query
+    tipo = current_user.tipo
+    if tipo == "cliente":
+        query = query.filter(Appointment.cliente_id == current_user.id)
+    elif tipo == "profissional":
+        query = query.filter(or_(
+            Appointment.profissional_id == current_user.id,
+            Appointment.itens.any(AppointmentService.profissional_id == current_user.id),
+        ))
+    elif tipo != "proprietario":
+        abort(403)
+
+    total_hoje = query.filter(Appointment.agendado_para >= inicio,
+                              Appointment.agendado_para < fim).count()
+    futuros = (query.filter(Appointment.agendado_para >= agora.astimezone(timezone.utc),
+                            Appointment.status == "aguardando")
+               .options(selectinload(Appointment.itens))
+               .order_by(Appointment.agendado_para, Appointment.id).limit(3).all())
+    ids = {a.cliente_id if tipo != "cliente" else a.profissional_id for a in futuros}
+    nomes = {u.id: u.nome for u in User.query.filter(User.id.in_(ids)).all()} if ids else {}
+    proximos = []
+    for a in futuros:
+        data = as_utc(a.agendado_para).astimezone(SALON_TIMEZONE)
+        itens = [i for i in a.itens if tipo != "profissional" or i.profissional_id == current_user.id]
+        proximos.append({
+            "horario": data.strftime("%H:%M"),
+            "data": data.strftime("%d/%m/%Y"),
+            "nome": nomes.get(a.profissional_id if tipo == "cliente" else a.cliente_id, "—"),
+            "servicos": " + ".join(i.nome_servico for i in itens),
+        })
+
+    cards = [{"valor": total_hoje, "label": "Agendamentos hoje"}]
+    if tipo == "proprietario":
+        segunda = hoje - timedelta(days=hoje.weekday())
+        # O módulo financeiro armazena datas sem fuso; manter sua convenção de calendário.
+        semana_inicio = datetime.combine(segunda, time_type.min)
+        semana_fim = datetime.combine(segunda + timedelta(days=7), time_type.min)
+        receita = db.session.query(db.func.sum(Movimentacao.valor_bruto)).filter(
+            Movimentacao.tipo == TipoMovimentacao.ENTRADA,
+            Movimentacao.data >= semana_inicio, Movimentacao.data < semana_fim,
+        ).scalar() or 0
+        moeda = "R$ " + format(receita, ",.2f").translate(str.maketrans(",.", ".,"))
+        cards.extend([
+            {"valor": User.query.filter_by(tipo="cliente").count(), "label": "Clientes cadastrados"},
+            {"valor": User.query.filter_by(tipo="profissional").count(), "label": "Profissionais cadastrados"},
+            {"valor": moeda, "label": "Receita bruta da semana"},
+        ])
+    else:
+        cards.extend([
+            {"valor": query.filter_by(status="aguardando").count(), "label": "Agendamentos aguardando"},
+            {"valor": query.filter_by(status="em_atendimento").count(), "label": "Em atendimento"},
+            {"valor": query.filter_by(status="concluido").count(), "label": "Atendimentos concluídos"},
+        ])
+    return render_template("home.html", cards=cards, proximos=proximos)
 
 
 @app.route("/servicos")
@@ -1299,6 +1357,7 @@ app.register_blueprint(repasses_blueprint)
 
 from financeiro import (
     FormaPagamento,
+    TipoMovimentacao,
     create_financeiro_blueprint,
     inicializar_taxas_padrao,
     migrar_banco_financeiro_legado,
