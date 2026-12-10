@@ -24,8 +24,19 @@
       <a class="profile-link" href="{{ url_for('perfil') }}"><div class="profile"><span>{{ current_user.nome[0]|upper }}</span><div>{{ current_user.nome }}<small>{{ current_user.tipo_label }}</small></div></div></a>
     </header>
     <section class="hero"><h2>Bem-vinda ao SR Beauty</h2><p>Organize sua rotina e acompanhe seu espaço em um só lugar.</p></section>
-    <section class="cards"><article><b>12</b><span>Agendamentos hoje</span></article><article><b>248</b><span>Clientes cadastrados</span></article><article><b>5</b><span>Profissionais ativos</span></article><article><b>R$ 1.240</b><span>Receita da semana</span></article></section>
-    <section class="panel"><h2>Próximos agendamentos</h2><div class="appointment"><b>09:00</b><span>Ana Clara Souza<small>Corte + Escova</small></span><em>Confirmado</em></div><div class="appointment"><b>10:30</b><span>Juliana Mendes<small>Coloração</small></span><em>Confirmado</em></div><div class="appointment"><b>13:00</b><span>Patrícia Lima<small>Manicure</small></span><em class="pending">Pendente</em></div></section>
+    <section class="cards">
+      {% for card in cards %}
+      <article><b>{{ card.valor }}</b><span>{{ card.label }}</span></article>
+      {% endfor %}
+    </section>
+    <section class="panel">
+      <h2>Próximos agendamentos</h2>
+      {% for item in proximos %}
+      <div class="appointment"><b>{{ item.horario }}<small>{{ item.data }}</small></b><span>{{ item.nome }}<small>{{ item.servicos }}</small></span><em class="pending">Aguardando</em></div>
+      {% else %}
+      <p class="empty-state">Nenhum próximo agendamento encontrado.</p>
+      {% endfor %}
+    </section>
   </main>
 </body>
 </html>
